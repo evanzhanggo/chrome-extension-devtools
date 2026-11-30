@@ -6,11 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DevTools - Developer Toolbox</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
 </head>
 
 <body>
@@ -1212,7 +1207,7 @@ console.log('Hello World');
             </div>
             <div class="editor-container">
               <div class="editor-header"><span>Preview</span></div>
-              <iframe id="htmlPreviewFrame" class="html-preview-frame"></iframe>
+              <iframe id="htmlPreviewFrame" class="html-preview-frame" src="preview-sandbox.html"></iframe>
             </div>
           </div>
         </div>
@@ -1547,10 +1542,8 @@ console.log('Hello World');
   <!-- Toast Notification -->
   <div id="toast" class="toast"></div>
 
-  <script src="libs/md5.min.js"></script>
-  <script src="libs/sha1.min.js"></script>
-  <script src="libs/sha256.min.js"></script>
-  <script src="libs/sha512.min.js"></script>
+  <script src="libs/md5.js"></script>
+  <script src="libs/qrcode.js"></script>
   <script src="libs/marked.min.js"></script>
   <script src="app.js"></script>
 </body>

@@ -1,6 +1,6 @@
 # Privacy Policy for DevTools
 
-**Last Updated: January 21, 2026**
+**Last Updated: December 1, 2026**
 
 ## Overview
 
@@ -8,19 +8,18 @@ DevTools ("the Extension") is committed to protecting your privacy. This privacy
 
 ## Data Collection
 
-**We do not collect, store, or transmit any user data.**
+The Extension does not transmit user content to the developer or to any server. Formatting, encoding, hashing, and the other tools run on your device.
 
-The Extension operates entirely offline and locally within your browser. All data processing happens on your device.
+Some values stay in your browser's local storage so they are still there the next time you open the page:
+
+- Theme (dark or light), language, and whether the sidebar is collapsed
+- Text you type into tools that keep a draft, such as JSON, Base64, hash input, and regular expressions
+
+That data remains on your device until you clear the field or remove the extension's site data. It is not uploaded.
 
 ## Permissions Usage
 
 The Extension requests the following permissions:
-
-### storage
-- **Purpose**: Save user preferences (theme selection and language preference)
-- **Data Stored**: Only theme choice (dark/light) and language choice (English/Chinese)
-- **Location**: Stored locally in Chrome's local storage on your device
-- **Sharing**: Never shared or transmitted anywhere
 
 ### clipboardWrite
 - **Purpose**: Enable one-click copy functionality for tool outputs
@@ -40,15 +39,16 @@ The Extension requests the following permissions:
 - ❌ We do not share data with third parties
 - ❌ We do not display advertisements
 - ❌ We do not require account creation or login
-- ❌ We do not transmit any data over the network
+- ❌ We do not transmit the contents of the tools over the network
 
 ## Data Processing
 
 All data you input into the Extension's tools (JSON, Base64 strings, passwords, tokens, etc.) is:
 - Processed entirely locally in your browser
 - Never sent to any external server
-- Never stored permanently (except user preferences as noted above)
-- Cleared when you close the Extension or refresh the page
+- Kept locally only when a tool saves a draft or a preference, as described above
+
+QR codes are drawn on your device. The extension does not send that text to a QR service, and it does not load fonts from a third party. HTML you paste into HTML Preview is rendered in a separate sandboxed frame so that preview cannot read the extension's saved drafts.
 
 ## Third-Party Services
 

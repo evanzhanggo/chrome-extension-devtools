@@ -108,7 +108,8 @@ devUtils/
 │   ├── icon48.png
 │   └── icon128.png
 └── libs/                  # Third-party libraries
-    ├── md5.min.js         # MD5 hashing
+    ├── md5.js             # MD5 hashing
+    ├── qrcode.js          # Local QR code encoder
     └── marked.min.js      # Markdown parser
 ```
 
@@ -116,7 +117,7 @@ devUtils/
 
 - **Frontend**: Vanilla HTML5, CSS3, JavaScript (ES6+)
 - **UI Design**: Modern dark/light theme, DevUtils-inspired
-- **Fonts**: Plus Jakarta Sans (UI), JetBrains Mono (code)
+- **Fonts**: System UI and monospace fonts (no remote font requests)
 - **Icons**: SVG + PNG (16/48/128)
 
 ## Highlights

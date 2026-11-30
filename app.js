@@ -50,6 +50,33 @@
     }
   }
 
+  // Last JSON result, so Copy follows Format vs Minify.
+  const jsonOutputState = {
+    mode: 'pretty',
+    compact: '',
+    pretty: ''
+  };
+
+  function rememberJsonOutput(parsed, mode) {
+    jsonOutputState.mode = mode;
+    jsonOutputState.compact = JSON.stringify(parsed);
+    jsonOutputState.pretty = JSON.stringify(parsed, null, 2);
+    try {
+      localStorage.setItem('devtools_json_output', jsonOutputState.compact);
+      localStorage.setItem('devtools_json_output_mode', mode);
+    } catch (e) {
+      console.error('Failed to save JSON output:', e);
+    }
+  }
+
+  function resetJsonOutput() {
+    jsonOutputState.mode = 'pretty';
+    jsonOutputState.compact = '';
+    jsonOutputState.pretty = '';
+    clearAutoSave('devtools_json_output');
+    clearAutoSave('devtools_json_output_mode');
+  }
+
   // ========================================
   // Internationalization (i18n)
   // ========================================
@@ -367,6 +394,7 @@
       unescapedSuccess: 'Unescaped successfully',
       enterContent: 'Please enter content',
       qrCodeGenerated: 'QR Code generated',
+      qrTooLong: 'Content is too long for a QR code',
       yamlToJsonSuccess: 'YAML converted to JSON',
       yamlParsingFailed: 'YAML parsing failed',
       jsonToYamlSuccess: 'JSON converted to YAML',
@@ -759,6 +787,7 @@
       unescapedSuccess: '反转义成功',
       enterContent: '请输入内容',
       qrCodeGenerated: '二维码已生成',
+      qrTooLong: '内容过长，无法生成二维码',
       yamlToJsonSuccess: 'YAML 已转换为 JSON',
       yamlParsingFailed: 'YAML 解析失败',
       jsonToYamlSuccess: 'JSON 已转换为 YAML',
@@ -1435,17 +1464,11 @@
           // 检查是否是JSON树状输出
           const jsonTreeOutput = container.querySelector('#jsonTreeOutput');
           if (jsonTreeOutput) {
-            try {
-              const savedOutput = localStorage.getItem('devtools_json_output');
-              if (savedOutput) {
-                const parsed = JSON.parse(savedOutput);
-                const formatted = JSON.stringify(parsed, null, 2);
-                await copyToClipboard(formatted);
-              } else {
-                showToast(t('enterContent'), 'error');
-              }
-            } catch (err) {
-              showToast(t('copyFailed'), 'error');
+            const text = jsonOutputState.mode === 'mini' ? jsonOutputState.compact : jsonOutputState.pretty;
+            if (text) {
+              await copyToClipboard(text);
+            } else {
+              showToast(t('enterContent'), 'error');
             }
           }
         }
@@ -1463,7 +1486,7 @@
             jsonStatus.textContent = '';
             jsonStatus.className = 'status-bar';
           }
-          clearAutoSave('devtools_json_output');
+          resetJsonOutput();
         }
       }
     });
@@ -1517,12 +1540,23 @@
       });
     }
 
+    function renderJsonMinified(compact) {
+      jsonTreeOutput.innerHTML = '';
+      const pre = document.createElement('pre');
+      pre.className = 'json-minified';
+      pre.textContent = compact;
+      jsonTreeOutput.appendChild(pre);
+    }
+
     // Restore saved JSON output on load
     try {
       const savedOutput = localStorage.getItem('devtools_json_output');
+      const savedMode = localStorage.getItem('devtools_json_output_mode') === 'mini' ? 'mini' : 'pretty';
       if (savedOutput) {
         const parsed = JSON.parse(savedOutput);
-        renderJsonTree(jsonTreeOutput, parsed);
+        rememberJsonOutput(parsed, savedMode);
+        if (savedMode === 'mini') renderJsonMinified(jsonOutputState.compact);
+        else renderJsonTree(jsonTreeOutput, parsed);
       }
     } catch (e) {
       console.error('Failed to restore JSON output:', e);
@@ -1531,14 +1565,8 @@
     $('#jsonFormat').addEventListener('click', () => {
       try {
         const parsed = JSON.parse(input.value);
-        // Render tree view directly
+        rememberJsonOutput(parsed, 'pretty');
         renderJsonTree(jsonTreeOutput, parsed);
-        // Save output to localStorage
-        try {
-          localStorage.setItem('devtools_json_output', JSON.stringify(parsed));
-        } catch (e) {
-          console.error('Failed to save JSON output:', e);
-        }
         updateStatus(t('jsonFormatted'), 'success');
       } catch (err) {
         updateStatus(`${t('error')}: ${err.message}`, 'error');
@@ -1548,14 +1576,8 @@
     $('#jsonMinify').addEventListener('click', () => {
       try {
         const parsed = JSON.parse(input.value);
-        // Show minified JSON in tree view
-        renderJsonTree(jsonTreeOutput, parsed);
-        // Save output to localStorage
-        try {
-          localStorage.setItem('devtools_json_output', JSON.stringify(parsed));
-        } catch (e) {
-          console.error('Failed to save JSON output:', e);
-        }
+        rememberJsonOutput(parsed, 'mini');
+        renderJsonMinified(jsonOutputState.compact);
         updateStatus(t('jsonMinified'), 'success');
       } catch (err) {
         updateStatus(`${t('error')}: ${err.message}`, 'error');
@@ -2145,40 +2167,28 @@
     });
 
     async function calculateFileMD5(file, onProgress) {
-      if (typeof md5 !== 'undefined') {
-        // Read file in chunks for large files
-        const chunkSize = 2 * 1024 * 1024; // 2MB chunks
-        const chunks = Math.ceil(file.size / chunkSize);
-        let currentChunk = 0;
-
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-
-          reader.onload = function (e) {
-            try {
-              const hash = md5(e.target.result);
-              resolve(hash);
-            } catch (err) {
-              reject(err);
-            }
-          };
-
-          reader.onerror = function () {
-            reject(new Error('File read error'));
-          };
-
-          reader.onprogress = function (e) {
-            if (e.lengthComputable) {
-              const progress = Math.round((e.loaded / e.total) * 100);
-              if (onProgress) onProgress(progress);
-            }
-          };
-
-          reader.readAsText(file);
-        });
-      } else {
+      if (typeof Md5Hasher === 'undefined') {
         throw new Error('MD5 library not loaded');
       }
+
+      const hasher = new Md5Hasher();
+      const chunkSize = 2 * 1024 * 1024;
+      let offset = 0;
+
+      if (file.size === 0) {
+        if (onProgress) onProgress(100);
+        return hasher.digest();
+      }
+
+      while (offset < file.size) {
+        const end = Math.min(offset + chunkSize, file.size);
+        const buffer = await file.slice(offset, end).arrayBuffer();
+        hasher.update(new Uint8Array(buffer));
+        offset = end;
+        if (onProgress) onProgress(Math.round((offset / file.size) * 100));
+      }
+
+      return hasher.digest();
     }
 
     // ===== Verify Tab =====
@@ -2854,11 +2864,38 @@
         showToast(t('enterContent'), 'error');
         return;
       }
+      if (typeof QRCodeLocal === 'undefined') {
+        showToast(t('error'), 'error');
+        return;
+      }
 
-      const size = $('#qrcodeSize').value;
-      // Using QR Server API to generate QR Code
-      const url = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`;
-      preview.innerHTML = `<img src="${url}" alt="QR Code" style="width:${size}px;height:${size}px;">`;
+      let qr;
+      try {
+        qr = QRCodeLocal.encode(text);
+      } catch (err) {
+        showToast(t('qrTooLong'), 'error');
+        return;
+      }
+
+      const sizePx = parseInt($('#qrcodeSize').value, 10) || 256;
+      const quiet = 4;
+      const modules = qr.size + quiet * 2;
+      const scale = Math.max(1, Math.round(sizePx / modules));
+      const canvas = document.createElement('canvas');
+      canvas.width = modules * scale;
+      canvas.height = modules * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000000';
+      for (let y = 0; y < qr.size; y++) {
+        for (let x = 0; x < qr.size; x++) {
+          if (qr.modules[y][x]) {
+            ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+          }
+        }
+      }
+      preview.replaceChildren(canvas);
       showToast(t('qrCodeGenerated'), 'success');
     });
   }
@@ -3126,15 +3163,37 @@
   function initHtmlPreviewTool() {
     const input = $('#htmlPreviewInput');
     const frame = $('#htmlPreviewFrame');
+    let ready = false;
+    let timer = 0;
 
-    function updatePreview() {
-      const doc = frame.contentDocument || frame.contentWindow.document;
-      doc.open();
-      doc.write(input.value);
-      doc.close();
+    function send() {
+      if (!ready || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({
+        type: 'devtools-html-preview',
+        html: input.value
+      }, '*');
     }
 
-    input.addEventListener('input', updatePreview);
+    function ping() {
+      if (ready || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ type: 'devtools-html-preview-ping' }, '*');
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== frame.contentWindow) return;
+      if (!event.data || event.data.type !== 'devtools-html-preview-ready') return;
+      ready = true;
+      send();
+    });
+
+    frame.addEventListener('load', ping);
+    const pingTimer = setInterval(ping, 50);
+    setTimeout(() => clearInterval(pingTimer), 3000);
+
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(send, 120);
+    });
   }
 
   // ========================================
